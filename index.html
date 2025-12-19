@@ -1,0 +1,317 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Cuadre de Boletas - SLB QTO</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.28/jspdf.plugin.autotable.min.js"></script>
+    
+    <style>
+        :root {
+            --mac-bg: rgba(255, 255, 255, 0.85);
+            --mac-border: rgba(0, 0, 0, 0.1);
+            --mac-accent: #007AFF;
+            --mac-danger: #FF3B30;
+            --mac-success: #34C759;
+        }
+
+        body {
+            background: linear-gradient(135deg, #CFD9DF 0%, #E2E2E2 100%);
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+            margin: 0;
+        }
+
+        .window {
+            width: 950px;
+            background: var(--mac-bg);
+            backdrop-filter: blur(30px);
+            border-radius: 15px;
+            box-shadow: 0 30px 60px rgba(0,0,0,0.2);
+            border: 1px solid var(--mac-border);
+            overflow: hidden;
+        }
+
+        .title-bar {
+            height: 45px;
+            background: rgba(240, 240, 240, 0.9);
+            display: flex;
+            align-items: center;
+            padding: 0 15px;
+            border-bottom: 1px solid var(--mac-border);
+        }
+
+        .dots { display: flex; gap: 8px; }
+        .dot { width: 12px; height: 12px; border-radius: 50%; }
+        .red { background: #FF5F57; }
+        .yellow { background: #FFBD2E; }
+        .green { background: #28C840; }
+
+        .title { flex-grow: 1; text-align: center; font-size: 14px; font-weight: 600; color: #333; letter-spacing: 0.5px; }
+
+        .content {
+            padding: 25px;
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 15px;
+        }
+
+        .form-group { display: flex; flex-direction: column; gap: 5px; }
+        label { font-size: 11px; font-weight: 700; color: #555; text-transform: uppercase; }
+
+        input, select {
+            padding: 10px;
+            border-radius: 8px;
+            border: 1px solid #ccc;
+            font-size: 14px;
+            background: white;
+            transition: border 0.2s;
+        }
+
+        input:focus { border-color: var(--mac-accent); outline: none; }
+
+        .actions {
+            grid-column: span 3;
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border-radius: 10px;
+            border: none;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            font-size: 13px;
+        }
+
+        .btn-add { background: var(--mac-accent); color: white; }
+        .btn-print { background: var(--mac-success); color: white; }
+        .btn-clear { background: #666; color: white; }
+
+        button:hover { opacity: 0.9; transform: scale(1.02); }
+        .btn-clear:hover { background: var(--mac-danger); }
+
+        .tables-container { padding: 0 25px 25px; }
+        .section-title {
+            font-size: 13px; font-weight: 800; color: #222;
+            margin: 25px 0 12px; display: block;
+            text-transform: uppercase; border-left: 5px solid var(--mac-accent); padding-left: 10px;
+        }
+
+        table {
+            width: 100%; border-collapse: collapse; background: white;
+            border-radius: 10px; overflow: hidden; font-size: 12px;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+        }
+
+        th { background: #f8f8fa; padding: 12px; text-align: left; color: #555; border-bottom: 2px solid #eee; }
+        td { padding: 10px; border-bottom: 1px solid #f1f1f1; }
+        .row-punto { background: #fdfdfd; font-weight: bold; color: #000; }
+        .total-neto { color: var(--mac-accent); font-weight: 800; }
+    </style>
+</head>
+<body>
+
+<div class="window">
+    <div class="title-bar">
+        <div class="dots"><div class="dot red"></div><div class="dot yellow"></div><div class="dot green"></div></div>
+        <div class="title">SLB QTO - SISTEMA DE CONTROL DE BOLETAS</div>
+    </div>
+
+    <div class="content">
+        <div class="form-group">
+            <label>Banco</label>
+            <select id="banco">
+                <option value="Interbanco">Interbanco</option>
+                <option value="Promerica">Promerica</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Punto</label>
+            <input type="text" id="punto" placeholder="ID del Punto">
+        </div>
+        <div class="form-group">
+            <label>No. Boleta</label>
+            <input type="number" id="noBoleta">
+        </div>
+        <div class="form-group">
+            <label>Monto (Q)</label>
+            <input type="number" id="monto" step="0.01" placeholder="0.00">
+        </div>
+        <div class="form-group">
+            <label>Adiciones (Q)</label>
+            <input type="number" id="adiciones" value="0.00" step="0.01">
+        </div>
+        <div class="form-group">
+            <label>Disminuciones (Q)</label>
+            <input type="number" id="disminuciones" value="0.00" step="0.01">
+        </div>
+        
+        <div class="actions">
+            <button class="btn-add" onclick="agregarDato()">+ Agregar Boleta</button>
+            <button class="btn-print" onclick="generarPDF()">⎙ Generar PDF (SLB QTO)</button>
+            <button class="btn-clear" onclick="borrarTodo()">🗑 Limpiar Sistema</button>
+        </div>
+    </div>
+
+    <div class="tables-container">
+        <span class="section-title">Ingreso Detallado de Boletas</span>
+        <table id="tablaDetalle">
+            <thead>
+                <tr>
+                    <th>Banco</th><th>Punto</th><th>No. Boleta</th><th>Monto</th><th>Adiciones</th><th>Disminuciones</th><th>Total</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+
+        <span class="section-title">Consolidado por Punto</span>
+        <table id="tablaResumen">
+            <thead>
+                <tr>
+                    <th>Punto</th><th>Total Montos</th><th>Total Adic.</th><th>Total Dism.</th><th>TOTAL NETO</th>
+                </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+    let detalleBoletas = [];
+    let resumenPuntos = {};
+
+    function agregarDato() {
+        const banco = document.getElementById('banco').value;
+        const punto = document.getElementById('punto').value.trim();
+        const noBoleta = document.getElementById('noBoleta').value;
+        const monto = parseFloat(document.getElementById('monto').value) || 0;
+        const adic = parseFloat(document.getElementById('adiciones').value) || 0;
+        const dism = parseFloat(document.getElementById('disminuciones').value) || 0;
+
+        if(!punto || !noBoleta || monto === 0) {
+            alert("Error: Ingrese Punto, No. de Boleta y Monto.");
+            return;
+        }
+
+        const totalRow = monto + adic - dism;
+        const registro = { banco, punto, noBoleta, monto, adic, dism, totalRow };
+        
+        detalleBoletas.unshift(registro); // Agregar al inicio para ver lo más reciente
+
+        if (!resumenPuntos[punto]) {
+            resumenPuntos[punto] = { monto: 0, adic: 0, dism: 0, neto: 0 };
+        }
+        resumenPuntos[punto].monto += monto;
+        resumenPuntos[punto].adic += adic;
+        resumenPuntos[punto].dism += dism;
+        resumenPuntos[punto].neto += totalRow;
+
+        actualizarTablas();
+        
+        // Limpiar campos y mantener punto
+        document.getElementById('noBoleta').value = "";
+        document.getElementById('monto').value = "";
+        document.getElementById('adiciones').value = "0.00";
+        document.getElementById('disminuciones').value = "0.00";
+        document.getElementById('noBoleta').focus();
+    }
+
+    function actualizarTablas() {
+        const tDetalle = document.querySelector("#tablaDetalle tbody");
+        tDetalle.innerHTML = detalleBoletas.map(b => `
+            <tr>
+                <td>${b.banco}</td><td>${b.punto}</td><td>${b.noBoleta}</td>
+                <td>Q${b.monto.toFixed(2)}</td><td>Q${b.adic.toFixed(2)}</td><td>Q${b.dism.toFixed(2)}</td>
+                <td><strong>Q${b.totalRow.toFixed(2)}</strong></td>
+            </tr>
+        `).join('');
+
+        const tResumen = document.querySelector("#tablaResumen tbody");
+        tResumen.innerHTML = Object.keys(resumenPuntos).map(p => `
+            <tr class="row-punto">
+                <td>PUNTO: ${p}</td>
+                <td>Q${resumenPuntos[p].monto.toFixed(2)}</td>
+                <td>Q${resumenPuntos[p].adic.toFixed(2)}</td>
+                <td>Q${resumenPuntos[p].dism.toFixed(2)}</td>
+                <td class="total-neto">Q${resumenPuntos[p].neto.toFixed(2)}</td>
+            </tr>
+        `).join('');
+    }
+
+    function borrarTodo() {
+        if(confirm("¿Desea eliminar permanentemente todos los registros actuales?")) {
+            detalleBoletas = [];
+            resumenPuntos = {};
+            actualizarTablas();
+            document.getElementById('punto').value = "";
+            alert("Datos eliminados correctamente.");
+        }
+    }
+
+    async function generarPDF() {
+        if(detalleBoletas.length === 0) return alert("No hay datos para imprimir.");
+
+        const { jsPDF } = window.jspdf;
+        const doc = new jsPDF('p', 'pt', 'letter');
+
+        // Encabezado
+        doc.setFontSize(18);
+        doc.setTextColor(40);
+        doc.text("REPORTE DE CUADRE - SLB QTO", 40, 50);
+        
+        doc.setFontSize(10);
+        doc.setTextColor(100);
+        doc.text(`Generado el: ${new Date().toLocaleString()}`, 40, 65);
+        doc.text("Responsable: SLB QTO", 40, 78);
+
+        // Tabla 1: Detalle
+        doc.setTextColor(0);
+        doc.setFontSize(12);
+        doc.text("1. DETALLE DE BOLETAS INGRESADAS", 40, 110);
+        
+        doc.autoTable({
+            startY: 120,
+            head: [['Banco', 'Punto', 'Boleta', 'Monto', 'Adic.', 'Dism.', 'Subtotal']],
+            body: detalleBoletas.map(b => [b.banco, b.punto, b.noBoleta, `Q${b.monto.toFixed(2)}`, `Q${b.adic.toFixed(2)}`, `Q${b.dism.toFixed(2)}`, `Q${b.totalRow.toFixed(2)}`]),
+            theme: 'grid',
+            headStyles: { fillColor: [0, 122, 255], fontSize: 9 },
+            styles: { fontSize: 8 }
+        });
+
+        // Tabla 2: Resumen
+        let finalY = doc.lastAutoTable.finalY + 40;
+        doc.setFontSize(12);
+        doc.text("2. RESUMEN POR PUNTO (TOTALES)", 40, finalY);
+        
+        doc.autoTable({
+            startY: finalY + 15,
+            head: [['Identificador Punto', 'Suma Montos', 'Suma Adiciones', 'Suma Dism.', 'NETO FINAL']],
+            body: Object.keys(resumenPuntos).map(p => [p, `Q${resumenPuntos[p].monto.toFixed(2)}`, `Q${resumenPuntos[p].adic.toFixed(2)}`, `Q${resumenPuntos[p].dism.toFixed(2)}`, `Q${resumenPuntos[p].neto.toFixed(2)}`]),
+            theme: 'striped',
+            headStyles: { fillColor: [52, 199, 89], fontSize: 9 },
+            styles: { fontSize: 8 }
+        });
+
+        // Marca de Agua M.V.C.G
+        const totalPaginas = doc.internal.getNumberOfPages();
+        for(let i = 1; i <= totalPaginas; i++) {
+            doc.setPage(i);
+            doc.setFontSize(9);
+            doc.setTextColor(180);
+            doc.text("M.V.C.G", 540, 760);
+        }
+
+        doc.save(`Reporte_SLB_QTO_${new Date().getTime()}.pdf`);
+    }
+</script>
+
+</body>
+</html>
